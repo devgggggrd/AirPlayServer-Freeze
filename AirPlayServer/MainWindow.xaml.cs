@@ -93,6 +93,7 @@ public partial class MainWindow : Window
     private bool fullscreen;
     private bool pip;
     private bool capturePrivacy;
+    private bool frozen;
     private bool captureExcluded;
     private bool captureExclusionFailed;
     private bool saveFailureReported;
@@ -291,8 +292,9 @@ public partial class MainWindow : Window
         connectedName = deviceName;
         if (changed)
         {
-            // AirPlayCore resets the view on every connection change.
+            // AirPlayCore resets the view and a freeze on every connection change.
             rotation = 0;
+            frozen = false;
             videoReady = false;
             senderPaused = false;
             sessionVideoSeen = false;
@@ -652,6 +654,12 @@ public partial class MainWindow : Window
                 if (plain && VideoShown)
                 {
                     Rotate();
+                }
+                break;
+            case 'S':
+                if (plain && (frozen || VideoShown))
+                {
+                    SetFrozen(!frozen);
                 }
                 break;
         }
@@ -1032,6 +1040,7 @@ public partial class MainWindow : Window
 
         ViewText.Text = $"{stats.Zoom:0.0}× / {stats.Rotation} deg";
         ResetViewButton.IsEnabled = stats.Zoom > 1.0001f || stats.Rotation != 0;
+        FreezeToggle.IsChecked = frozen;
         PrivacyToggle.IsChecked = capturePrivacy;
         ExclusionWarning.Visibility = captureExclusionFailed ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1086,6 +1095,13 @@ public partial class MainWindow : Window
         {
             ResizePipToAspect();
         }
+    }
+
+    // Holds the picture on this PC while the device, and its audio, go on.
+    private void SetFrozen(bool enabled)
+    {
+        frozen = Native.SetFrozen(enabled ? 1 : 0) != 0;
+        RefreshControls();
     }
 
     private void TogglePerfWindow()
@@ -1505,6 +1521,11 @@ public partial class MainWindow : Window
     private void Pip_Click(object sender, RoutedEventArgs e)
     {
         SetPictureInPicture(!pip);
+    }
+
+    private void Freeze_Click(object sender, RoutedEventArgs e)
+    {
+        SetFrozen(FreezeToggle.IsChecked == true);
     }
 
     private void Privacy_Click(object sender, RoutedEventArgs e)

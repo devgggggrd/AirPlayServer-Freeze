@@ -144,6 +144,10 @@ internal static unsafe partial class Native
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial int Rotate();
 
+    [LibraryImport(Core, EntryPoint = "ap_set_frozen")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial int SetFrozen(int frozen);
+
     [LibraryImport(Core, EntryPoint = "ap_reset_view")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial void ResetView();

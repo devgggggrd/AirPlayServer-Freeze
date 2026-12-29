@@ -138,6 +138,8 @@ AP_API HWND __cdecl ap_get_view(void);
 AP_API HWND __cdecl ap_get_stream_view(void);
 AP_API void __cdecl ap_set_config(const ApConfig* config);
 AP_API int __cdecl ap_rotate(void);
+// Holds or releases the mirrored picture. Returns 1 while it is held.
+AP_API int __cdecl ap_set_frozen(int frozen);
 AP_API void __cdecl ap_reset_view(void);
 AP_API void __cdecl ap_restart_receiver(void);
 // Ends the session and a video from a URL.

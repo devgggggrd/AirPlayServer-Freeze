@@ -3,6 +3,7 @@
 #include <malloc.h>  // For _aligned_malloc/_aligned_free
 #include <math.h>    // For powf() in volume conversion
 #include <new>
+#include <utility>
 #include "CAutoLock.h"
 #include "DebugLogger.h"
 #include "FgUtf8Utils.h"
@@ -790,6 +791,7 @@ void CSDLPlayer::shutdownRenderer()
 		CAutoLock oLock(m_mutexVideo, "shutdownVideo");
 		m_netConnected = false;
 		freeStagingBuffer();
+		endFreeze();
 	}
 
 	stopPanning();
@@ -846,6 +848,46 @@ int CSDLPlayer::rotate()
 	} while (InterlockedCompareExchange(&m_rotationAngle, next, current) != current);
 	SetEvent(m_renderWake);
 	return (int)next;
+}
+
+// UI thread.
+bool CSDLPlayer::setFrozen(bool frozen)
+{
+	{
+		CAutoLock oLock(m_mutexVideo, "setFrozen");
+		if (frozen == m_frozen) {
+			return m_frozen;
+		}
+		if (frozen) {
+			if (!m_netConnected || m_netVideoPaused || !m_yuvHasFrame) {
+				return false;
+			}
+			m_frozen = true;
+			return true;
+		}
+
+		if (m_livePaused) {
+			// The pause that was held back takes effect now.
+			m_netVideoPaused = true;
+			m_yuvHasFrame = false;
+			InterlockedExchange(&m_yuvReady, 0);
+			m_qpcFrameArrival = 0;
+		} else if (m_liveHasFrame) {
+			// Go straight to the latest picture.
+			for (int p = 0; p < 3; p++) {
+				std::swap(m_yuvPlane[p], m_livePlane[p]);
+			}
+			std::swap(m_yuvWidth, m_liveWidth);
+			std::swap(m_yuvHeight, m_liveHeight);
+			m_yuvHasFrame = true;
+			m_qpcFrameArrival = 0;
+			InterlockedExchange(&m_yuvReady, 1);
+		}
+		m_qpcFrameLate = 0;
+		endFreeze();
+	}
+	SetEvent(m_renderWake);
+	return false;
 }
 
 void CSDLPlayer::resetView()
@@ -1189,6 +1231,7 @@ void CSDLPlayer::setConnected(bool connected, const char* deviceName)
 		}
 		// Nothing staged for one session may reach the screen in another.
 		freeStagingBuffer();
+		endFreeze();
 		m_qpcFrameLate = 0;
 		m_totalFrames = 0;
 		m_droppedFrames = 0;
@@ -1205,6 +1248,11 @@ void CSDLPlayer::setSenderPaused(bool paused)
 	}
 	{
 		CAutoLock oLock(m_mutexVideo, "senderPaused");
+		if (m_netConnected && m_frozen) {
+			// The held picture stays up; setFrozen applies this afterwards.
+			m_livePaused = paused;
+			return;
+		}
 		if (!m_netConnected || m_netVideoPaused == paused) {
 			return;
 		}
@@ -2086,18 +2134,51 @@ void CSDLPlayer::updateStatsSnapshot()
 	stats.serverError = (int)(serverStatus >> 8);
 }
 
+static void FreePlanes(uint8_t* (&planes)[3])
+{
+	for (int p = 0; p < 3; p++) {
+		if (planes[p] != NULL) {
+			_aligned_free(planes[p]);
+			planes[p] = NULL;
+		}
+	}
+}
+
+// Replaces the planes with ones for a width x height picture.
+static bool AllocatePlanes(uint8_t* (&planes)[3], int width, int height)
+{
+	FreePlanes(planes);
+	const int chromaWidth = (width + 1) / 2;
+	const int chromaHeight = (height + 1) / 2;
+	planes[0] = (uint8_t*)_aligned_malloc((size_t)width * height, 32);
+	planes[1] = (uint8_t*)_aligned_malloc((size_t)chromaWidth * chromaHeight, 32);
+	planes[2] = (uint8_t*)_aligned_malloc((size_t)chromaWidth * chromaHeight, 32);
+	if (planes[0] == NULL || planes[1] == NULL || planes[2] == NULL) {
+		FreePlanes(planes);
+		return false;
+	}
+	return true;
+}
+
+static void CopyFrame(uint8_t* const (&planes)[3], const SFgVideoFrame& frame)
+{
+	const int width = (int)frame.width;
+	const int height = (int)frame.height;
+	const int chromaWidth = (width + 1) / 2;
+	const int chromaHeight = (height + 1) / 2;
+	const uint8_t* source = frame.data;
+	CopyPlane(planes[0], source, frame.pitch[0], width, height);
+	source += frame.dataLen[0];
+	CopyPlane(planes[1], source, frame.pitch[1], chromaWidth, chromaHeight);
+	source += frame.dataLen[1];
+	CopyPlane(planes[2], source, frame.pitch[2], chromaWidth, chromaHeight);
+}
+
 // m_mutexVideo held.
 bool CSDLPlayer::allocateStagingBuffer(int width, int height)
 {
 	freeStagingBuffer();
-
-	const int chromaWidth = (width + 1) / 2;
-	const int chromaHeight = (height + 1) / 2;
-	m_yuvPlane[0] = (uint8_t*)_aligned_malloc((size_t)width * height, 32);
-	m_yuvPlane[1] = (uint8_t*)_aligned_malloc((size_t)chromaWidth * chromaHeight, 32);
-	m_yuvPlane[2] = (uint8_t*)_aligned_malloc((size_t)chromaWidth * chromaHeight, 32);
-	if (m_yuvPlane[0] == NULL || m_yuvPlane[1] == NULL || m_yuvPlane[2] == NULL) {
-		freeStagingBuffer();
+	if (!AllocatePlanes(m_yuvPlane, width, height)) {
 		return false;
 	}
 	m_yuvWidth = width;
@@ -2108,17 +2189,23 @@ bool CSDLPlayer::allocateStagingBuffer(int width, int height)
 // m_mutexVideo held.
 void CSDLPlayer::freeStagingBuffer()
 {
-	for (int p = 0; p < 3; p++) {
-		if (m_yuvPlane[p] != NULL) {
-			_aligned_free(m_yuvPlane[p]);
-			m_yuvPlane[p] = NULL;
-		}
-	}
+	FreePlanes(m_yuvPlane);
 	m_yuvWidth = 0;
 	m_yuvHeight = 0;
 	m_yuvHasFrame = false;
 	InterlockedExchange(&m_yuvReady, 0);
 	m_qpcFrameArrival = 0;
+}
+
+// m_mutexVideo held.
+void CSDLPlayer::endFreeze()
+{
+	m_frozen = false;
+	m_livePaused = false;
+	FreePlanes(m_livePlane);
+	m_liveWidth = 0;
+	m_liveHeight = 0;
+	m_liveHasFrame = false;
 }
 
 void CSDLPlayer::outputVideo(SFgVideoFrame* data)
@@ -2137,11 +2224,28 @@ void CSDLPlayer::outputVideo(SFgVideoFrame* data)
 
 	const int width = (int)data->width;
 	const int height = (int)data->height;
-	const int chromaWidth = (width + 1) / 2;
-	const int chromaHeight = (height + 1) / 2;
 	{
 		CAutoLock oLock(m_mutexVideo, "outputVideo");
 		if (!m_netConnected || isShuttingDown()) {
+			return;
+		}
+		if (m_frozen) {
+			// Decoding goes on, so the picture is intact when the freeze ends.
+			m_livePaused = false;
+			m_totalFrames++;
+			m_totalBytes += data->encodedDataLen;
+			if (width != m_liveWidth || height != m_liveHeight) {
+				m_liveHasFrame = false;
+				m_liveWidth = 0;
+				m_liveHeight = 0;
+				if (!AllocatePlanes(m_livePlane, width, height)) {
+					return;
+				}
+				m_liveWidth = width;
+				m_liveHeight = height;
+			}
+			CopyFrame(m_livePlane, *data);
+			m_liveHasFrame = true;
 			return;
 		}
 		// Video that arrives means the sender resumed, announced or not.
@@ -2157,12 +2261,7 @@ void CSDLPlayer::outputVideo(SFgVideoFrame* data)
 			return;
 		}
 
-		const uint8_t* source = data->data;
-		CopyPlane(m_yuvPlane[0], source, data->pitch[0], width, height);
-		source += data->dataLen[0];
-		CopyPlane(m_yuvPlane[1], source, data->pitch[1], chromaWidth, chromaHeight);
-		source += data->dataLen[1];
-		CopyPlane(m_yuvPlane[2], source, data->pitch[2], chromaWidth, chromaHeight);
+		CopyFrame(m_yuvPlane, *data);
 
 		LARGE_INTEGER qpcNow;
 		QueryPerformanceCounter(&qpcNow);

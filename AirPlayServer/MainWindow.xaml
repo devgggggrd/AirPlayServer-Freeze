@@ -89,6 +89,18 @@
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <DockPanel>
+                            <CheckBox x:Name="FreezeToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                                      VerticalAlignment="Center" Click="Freeze_Click"
+                                      AutomationProperties.Name="Freeze picture"/>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="Freeze picture"/>
+                                <TextBlock Text="Holds the picture here and in the clean feed while the device and its audio go on (S)"
+                                           Style="{StaticResource Description}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open" Click="Pip_Click" VerticalAlignment="Center"
                                     AutomationProperties.Name="Open picture in picture"/>
                             <StackPanel Margin="0,0,12,0">

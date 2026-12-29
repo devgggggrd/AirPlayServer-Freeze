@@ -185,6 +185,11 @@ AP_API int __cdecl ap_rotate(void)
 	return g_player != NULL ? g_player->rotate() : 0;
 }
 
+AP_API int __cdecl ap_set_frozen(int frozen)
+{
+	return g_player != NULL && g_player->setFrozen(frozen != 0) ? 1 : 0;
+}
+
 AP_API void __cdecl ap_reset_view(void)
 {
 	if (g_player != NULL) {

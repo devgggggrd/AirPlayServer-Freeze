@@ -69,6 +69,9 @@ public:
 	// UI thread commands
 	void setConfig(const ApConfig& config);
 	int rotate();
+	// Holds the current picture while the session goes on. Returns whether it
+	// is held; there is nothing to hold before the first frame.
+	bool setFrozen(bool frozen);
 	void resetView();
 	void setCapturePrivacy(bool enabled);
 	void getStats(ApStats* stats);
@@ -183,6 +186,7 @@ private:
 	// Staged frame; m_mutexVideo held
 	bool allocateStagingBuffer(int width, int height);
 	void freeStagingBuffer();
+	void endFreeze();
 
 	// Audio; m_mutexAudioDevice held
 	bool openAudioDevice(unsigned int sampleRate, unsigned int channels);
@@ -271,6 +275,15 @@ private:
 	int m_yuvHeight = 0;
 	bool m_yuvHasFrame = false;         // The planes hold a complete frame of the open session
 	volatile LONG m_yuvReady = 0;       // That frame has not been uploaded yet; changed under m_mutexVideo
+	// While frozen, the staged frame is the held picture and new ones are kept
+	// here instead. Every path that uploads again (resize, device reset, clean
+	// feed) then shows the held picture, never what the sender does meanwhile.
+	bool m_frozen = false;
+	bool m_livePaused = false;          // The sender paused while frozen; applied when the freeze ends
+	uint8_t* m_livePlane[3] = {};
+	int m_liveWidth = 0;
+	int m_liveHeight = 0;
+	bool m_liveHasFrame = false;
 	LONGLONG m_qpcFrameArrival = 0;     // QPC when the frame was staged; 0 once it has been uploaded
 	LONGLONG m_qpcFrameLate = 0;        // A staged frame replaced from this QPC time on counts as dropped; 0 if any does
 

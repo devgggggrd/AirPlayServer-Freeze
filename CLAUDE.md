@@ -135,6 +135,7 @@ WPF Fluent theme (`ThemeMode="System"` in `App.xaml`, follows light/dark). Share
 | F / double-click | Toggle fullscreen (Esc exits) |
 | F1 | Diagnostics window |
 | R | Rotate 90° |
+| S | Freeze picture |
 
 ## Key Constants
 
