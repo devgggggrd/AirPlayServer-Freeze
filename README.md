@@ -4,6 +4,25 @@ AirPlayServer receives AirPlay video, audio, and screen mirroring on Windows.
 
 This project is an updated fork of [fingergit/airplay2-win](https://github.com/fingergit/airplay2-win).
 
+This is an unofficial fork of [xenos1337/AirPlayServer](https://github.com/xenos1337/AirPlayServer) v1.5.0 that adds **Freeze picture**: press `S` to hold the picture while the device goes on.
+
+## วิธีดาวน์โหลดและติดตั้ง (ทีละสเต็ป)
+
+ใช้ได้กับ Windows 10 ขึ้นไป แบบ 64 บิต
+
+1. **ติดตั้ง Bonjour** ดาวน์โหลดจาก [เว็บ Apple](https://support.apple.com/kb/DL999) แล้วติดตั้ง ถ้ามี iTunes หรือ Bonjour อยู่แล้วให้ข้ามข้อนี้
+2. **เปิดหน้าดาวน์โหลด** ไปที่ [Releases ล่าสุด](https://github.com/devgggggrd/AirPlayServer-Freeze/releases/latest) แล้วเลื่อนลงไปที่หัวข้อ **Assets**
+3. **ดาวน์โหลดตัวติดตั้ง** กด `AirPlayServer-Setup-x64.exe`
+4. **ปิด AirPlay Server ตัวเดิม** ถ้าเปิดอยู่ ตัวนี้จะติดตั้งทับตัวทางการ
+5. **เปิดไฟล์ที่โหลดมา** แล้วทำตามหน้าจอ ตัวติดตั้งจะลง .NET 10 ให้ถ้ายังไม่มี และอนุญาตแอปใน Windows Firewall
+   - ตัวติดตั้งไม่ได้เซ็นดิจิทัล Windows จึงอาจขึ้นคำเตือน SmartScreen ให้ตรวจว่าโหลดจากหน้า Releases ข้างบนก่อน แล้วจึงกด **More info → Run anyway**
+6. **เชื่อมต่อมือถือ** ให้มือถือกับคอมอยู่ Wi-Fi เดียวกัน เปิด Control Center บน iPhone หรือ iPad กด **Screen Mirroring** แล้วเลือกชื่อคอม
+7. **ฟรีซภาพ** กด `S` หรือเปิดสวิตช์ **Freeze picture** กด `S` อีกครั้งเพื่อกลับไปภาพสด เสียงจากมือถือยังเล่นต่อระหว่างฟรีซ
+
+**ไม่อยากติดตั้ง:** โหลด `AirPlayServer-Portable-x64.zip` แตกไฟล์ทั้งหมด แล้วเปิด `AirPlayServer.exe` แบบนี้ต้องติดตั้ง Bonjour และ [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) เอง
+
+**การอัปเดต:** ตัวนี้ไม่อัปเดตอัตโนมัติ ให้กลับมาโหลดจากหน้า Releases และถ้าลงตัวทางการทับ ปุ่มฟรีซจะหายไป
+
 ## Main Screen
 <div align="center">
     <img width="760" src="docs/images/home.png" alt="Home screen waiting for a device" />
@@ -17,7 +36,7 @@ This project is an updated fork of [fingergit/airplay2-win](https://github.com/f
 ## Install
 
 1. Install [Bonjour for Windows](https://support.apple.com/kb/DL999) if it is not already installed. iTunes also includes Bonjour.
-2. From the [latest release](https://github.com/xenos1337/AirPlayServer/releases/latest), download one of:
+2. From the [latest release](https://github.com/devgggggrd/AirPlayServer-Freeze/releases/latest), download one of:
    - `AirPlayServer-Setup-x64.exe`: the installer. It also installs the .NET 10 Desktop Runtime if needed and allows the app through Windows Firewall.
    - `AirPlayServer-Portable-x64.zip`: extract it anywhere and run `AirPlayServer.exe`. Needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
 
@@ -26,6 +45,8 @@ The app warns you at startup if Bonjour is missing. If its service is not runnin
 Only one AirPlayServer runs at a time. Starting it again brings the running window to the front.
 
 ### Updates
+
+Releases of this fork use version `0.0.0` and never check for updates. The rest of this section describes official builds.
 
 Release builds check GitHub daily. The update window shows the release notes. **Update now** downloads the installer or portable ZIP for this copy, verifies its SHA-256 checksum and restarts the receiver when the session and any PIN prompt have ended. **Later** waits until the next check. **Skip this version** also skips background installation of that release.
 
@@ -104,6 +125,7 @@ Enable `Require PIN` in `Settings` to approve new connections with a temporary f
 | `F` or double-click | Toggle fullscreen |
 | `F1` | Toggle diagnostics while connected |
 | `R` | Rotate video 90 degrees clockwise |
+| `S` | Freeze or release the picture; the device and its audio go on |
 | Mouse wheel | Zoom from fit to 5x |
 | Left-drag while zoomed | Pan the video |
 | Mouse movement | Show the cursor; it hides after five seconds |
@@ -181,7 +203,7 @@ With Visual Studio 2022, build from a Developer Command Prompt using
 
 1. Clone the repository
    ```bash
-   git clone https://github.com/xenos1337/AirPlayServer.git
+   git clone https://github.com/devgggggrd/AirPlayServer-Freeze.git
    ```
 
 2. Open `AirPlay.sln` in Visual Studio.
